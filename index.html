@@ -195,9 +195,709 @@ footer button { flex: 1; min-width: 70px; font-size: 13px; }
     </div>
   </div>
 
-  <!-- settings and other modals omitted for brevity in this call, but in reality full content -->
-  <script>
-  // Full script would be here
-  </script>
+  <!-- 设置弹窗 -->
+  <div class="modal" id="settingsModal">
+    <div class="modal-content">
+      <h3>月度设置</h3>
+      <div style="margin-bottom:14px;">
+        <label style="display:block; margin-bottom:6px; color:var(--sub); font-size:14px;">当月工资</label>
+        <input type="number" id="inputSalary" placeholder="例如 12000" step="0.01">
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="display:block; margin-bottom:6px; color:var(--sub); font-size:14px;">固定支出合计</label>
+        <input type="number" id="inputFixed" placeholder="自动从明细合计" step="0.01" readonly>
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="display:block; margin-bottom:6px; color:var(--sub); font-size:14px;">固定支出明细（每行：名称 金额）</label>
+        <textarea id="inputFixedItems" rows="4" placeholder="房租 3500&#10;流量 50&#10;会员 30"></textarea>
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="display:block; margin-bottom:6px; color:var(--sub); font-size:14px;">本月天数（自动计算）</label>
+        <input type="number" id="inputDays" readonly>
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="display:block; margin-bottom:6px; color:var(--sub); font-size:14px;">日结储蓄比例（默认0.6）</label>
+        <input type="number" id="inputSettleRatio" placeholder="0.6" step="0.01" min="0" max="1">
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="display:block; margin-bottom:6px; color:var(--sub); font-size:14px;">意外收入储蓄比例（默认0.6）</label>
+        <input type="number" id="inputIncomeSavings" placeholder="0.6" step="0.01" min="0" max="1">
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="display:block; margin-bottom:6px; color:var(--sub); font-size:14px;">意外收入想买比例（默认0.2）</label>
+        <input type="number" id="inputIncomeFun" placeholder="0.2" step="0.01" min="0" max="1">
+      </div>
+      <p style="color:var(--sub); font-size:13px; margin-bottom:10px;">调整只影响之后的分配。</p>
+      <div class="btn-group">
+        <button class="secondary" onclick="closeSettings()">取消</button>
+        <button onclick="saveSettings()">保存并计算</button>
+      </div>
+      <div class="btn-group" style="margin-top:10px;">
+        <button class="secondary" onclick="exportData()">导出备份</button>
+        <button class="secondary" onclick="document.getElementById('importFile').click()">从备份恢复</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+      </div>
+    </div>
+  </div>
+
+  <!-- 其他弹窗保持原有结构，略写核心部分 -->
+  <div class="modal" id="spendModal">
+    <div class="modal-content">
+      <h3>记录花费</h3>
+      <input type="number" id="spendAmount" placeholder="金额" step="0.01" style="margin-bottom:10px;">
+      <input type="text" id="spendNote" placeholder="备注（可选）" style="margin-bottom:10px;">
+      <div class="btn-group">
+        <button class="secondary" onclick="closeSpend()">取消</button>
+        <button onclick="addSpend()">添加</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="registerWantModal">
+    <div class="modal-content">
+      <h3>登记想买的东西</h3>
+      <p style="color:var(--sub); margin-bottom:10px; font-size:14px;">价格不能超过当前想买池子余额，冷却3天</p>
+      <input type="text" id="wantName" placeholder="物品名称" style="margin-bottom:10px;">
+      <input type="number" id="wantPrice" placeholder="价格" step="0.01" style="margin-bottom:10px;">
+      <select id="wantTag" style="margin-bottom:10px;">
+        <option value="随便看看">随便看看</option>
+        <option value="想要">想要</option>
+        <option value="必需">必需</option>
+      </select>
+      <input type="text" id="wantNote" placeholder="备注（可选）" style="margin-bottom:10px;">
+      <div class="btn-group">
+        <button class="secondary" onclick="closeRegisterWant()">取消</button>
+        <button onclick="registerWant()">登记</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="incomeModal">
+    <div class="modal-content">
+      <h3>记录意外收入</h3>
+      <input type="number" id="incomeAmount" placeholder="收入金额" step="0.01" style="margin-bottom:10px;">
+      <input type="text" id="incomeNote" placeholder="来源备注" style="margin-bottom:10px;">
+      <div class="btn-group">
+        <button class="secondary" onclick="closeIncome()">取消</button>
+        <button onclick="addIncome()">确认分配</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="bigSpendModal">
+    <div class="modal-content">
+      <h3>大额意外支出</h3>
+      <input type="number" id="bigAmount" placeholder="支出金额" step="0.01" style="margin-bottom:10px;">
+      <input type="text" id="bigNote" placeholder="支出说明" style="margin-bottom:10px;">
+      <div class="btn-group">
+        <button class="secondary" onclick="closeBig()">取消</button>
+        <button class="danger" onclick="addBigSpend()">确认支出</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="refundModal">
+    <div class="modal-content">
+      <h3>登记退款</h3>
+      <p style="color:var(--sub); margin-bottom:10px; font-size:14px;">以负数记入今日花费，校正实际使用金额</p>
+      <input type="number" id="refundAmount" placeholder="退款金额" step="0.01" style="margin-bottom:10px;">
+      <input type="text" id="refundNote" placeholder="备注" style="margin-bottom:10px;">
+      <div class="btn-group">
+        <button class="secondary" onclick="closeRefund()">取消</button>
+        <button class="green" onclick="addRefund()">确认退款</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="reviewModal">
+    <div class="modal-content">
+      <h3>月度回顾</h3>
+      <div id="reviewContent"></div>
+      <div class="btn-group">
+        <button onclick="closeReview()">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="backfillModal">
+    <div class="modal-content">
+      <h3>补记历史天</h3>
+      <p style="color:var(--sub); margin-bottom:10px; font-size:14px;">选择日期并添加花费，可对已结算的天重新结算</p>
+      <input type="date" id="backfillDate" style="margin-bottom:10px;">
+      <input type="number" id="backfillAmount" placeholder="金额" step="0.01" style="margin-bottom:10px;">
+      <input type="text" id="backfillNote" placeholder="备注" style="margin-bottom:10px;">
+      <div class="btn-group">
+        <button class="secondary" onclick="closeBackfill()">取消</button>
+        <button onclick="addBackfill()">添加花费</button>
+      </div>
+      <div class="btn-group" style="margin-top:8px;">
+        <button class="secondary" onclick="resettleBackfill()">重新结算此天</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <button onclick="openSpend()">记一笔</button>
+  <button class="secondary" onclick="endDay()">结束今天</button>
+  <button class="danger" onclick="undoEndDay()">撤销结算</button>
+  <button style="background:var(--orange); color:#000;" onclick="openRegisterWant()">想买</button>
+  <button style="background:#5856d6;" onclick="openIncome()">意外收入</button>
+  <button class="danger" onclick="openBig()">大额支出</button>
+  <button class="green" onclick="openRefund()">退款</button>
+  <button class="secondary" onclick="openBackfill()">补记历史</button>
+</footer>
+
+<script>
+const STORAGE_KEY = 'money_planner_v4';
+
+let state = {
+  salary: 0,
+  fixed: 0,
+  fixedItems: [],
+  daysInMonth: 0,
+  dailyBudget: 0,
+  extraDaily: 0,
+  savings: 0,
+  fun: 0,
+  currentMonth: '',
+  days: {},
+  pendingWants: [],
+  settleRatio: 0.6,
+  incomeSavingsRatio: 0.6,
+  incomeFunRatio: 0.2,
+  monthSettled: { savings: 0, fun: 0 },
+  todaySettled: { savings: 0, fun: 0 }
+};
+
+function load() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) {
+    try { state = JSON.parse(raw); } catch(e) {}
+  }
+  const now = new Date();
+  const ym = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
+  if (state.currentMonth !== ym) {
+    state.currentMonth = ym;
+    state.days = {};
+    state.salary = 0;
+    state.fixed = 0;
+    state.dailyBudget = 0;
+    state.extraDaily = 0;
+    state.monthSettled = { savings: 0, fun: 0 };
+  }
+  state.daysInMonth = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
+  if (!state.fixedItems) state.fixedItems = [];
+  if (typeof state.extraDaily === 'undefined') state.extraDaily = 0;
+  if (!Array.isArray(state.pendingWants)) state.pendingWants = [];
+  if (typeof state.settleRatio === 'undefined') state.settleRatio = 0.6;
+  if (typeof state.incomeSavingsRatio === 'undefined') state.incomeSavingsRatio = 0.6;
+  if (typeof state.incomeFunRatio === 'undefined') state.incomeFunRatio = 0.2;
+  if (!state.monthSettled) state.monthSettled = { savings: 0, fun: 0 };
+  if (!state.todaySettled) state.todaySettled = { savings: 0, fun: 0 };
+  checkReminder();
+  save();
+}
+
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function todayKey() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+function getToday() {
+  const key = todayKey();
+  if (!state.days[key]) {
+    state.days[key] = { spends: [], ended: false };
+    state.todaySettled = { savings: 0, fun: 0 };
+  }
+  return state.days[key];
+}
+
+function formatMoney(n) {
+  return '¥' + Number(n || 0).toFixed(2);
+}
+
+function getEffectiveDaily() {
+  return (state.dailyBudget || 0) + (state.extraDaily || 0);
+}
+
+function remainingDaysInMonth() {
+  const now = new Date();
+  const last = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
+  return last - now.getDate() + 1;
+}
+
+function daysSince(dateStr) {
+  const d = new Date(dateStr);
+  const now = new Date();
+  return Math.floor((now - d) / (1000 * 60 * 60 * 24));
+}
+
+function render() {
+  const now = new Date();
+  document.getElementById('currentMonth').textContent = now.getFullYear() + '年' + (now.getMonth()+1) + '月';
+
+  const today = getToday();
+  const spent = today.spends.reduce((s, x) => s + Number(x.amount), 0);
+  const effective = getEffectiveDaily();
+  const remaining = Math.max(0, effective - spent);
+
+  document.getElementById('effectiveDaily').textContent = formatMoney(effective);
+  document.getElementById('todayRemaining').textContent = formatMoney(remaining);
+  document.getElementById('todayInfo').textContent = `已花 ${formatMoney(spent)}`;
+
+  const pct = effective > 0 ? Math.min(100, (spent / effective) * 100) : 0;
+  const bar = document.getElementById('progressBar');
+  bar.style.width = pct + '%';
+  bar.className = 'progress-bar' + (pct > 100 ? ' over' : '');
+
+  document.getElementById('daySavings').textContent = formatMoney(state.todaySettled?.savings || 0);
+  document.getElementById('dayFun').textContent = formatMoney(state.todaySettled?.fun || 0);
+  document.getElementById('monthSavings').textContent = formatMoney(state.monthSettled?.savings || 0);
+  document.getElementById('monthFun').textContent = formatMoney(state.monthSettled?.fun || 0);
+  document.getElementById('totalSavings').textContent = formatMoney(state.savings || 0);
+  document.getElementById('totalFun').textContent = formatMoney(state.fun || 0);
+
+  const list = document.getElementById('todaySpends');
+  list.innerHTML = '';
+  if (today.spends.length === 0) {
+    document.getElementById('noSpend').classList.remove('hidden');
+  } else {
+    document.getElementById('noSpend').classList.add('hidden');
+    today.spends.slice().reverse().forEach(sp => {
+      const div = document.createElement('div');
+      div.className = 'spend-item';
+      div.innerHTML = `<div><div>${formatMoney(sp.amount)}</div><div class="spend-note">${sp.note || '无备注'} · ${sp.time}</div></div>`;
+      list.appendChild(div);
+    });
+  }
+
+  const wantList = document.getElementById('wantList');
+  wantList.innerHTML = '';
+  if (state.pendingWants.length === 0) {
+    document.getElementById('noWant').classList.remove('hidden');
+  } else {
+    document.getElementById('noWant').classList.add('hidden');
+    state.pendingWants.forEach(w => {
+      const days = daysSince(w.registeredAt);
+      const canBuy = days >= 3 && w.price <= state.fun;
+      const div = document.createElement('div');
+      div.className = 'want-item';
+      div.innerHTML = `
+        <div>
+          <div>${w.name} · ${formatMoney(w.price)} <span class="tag">${w.tag || '随便看看'}</span></div>
+          <div class="want-note">${days >= 3 ? '可购买' : `还需 ${3 - days} 天`} · ${w.note || ''} · ${w.registeredAt.slice(0,10)}</div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          ${canBuy ? `<button class="small-btn green" onclick="buyWant('${w.id}')">购买</button>` : ''}
+          <button class="small-btn danger" onclick="cancelWant('${w.id}')">取消</button>
+        </div>`;
+      wantList.appendChild(div);
+    });
+  }
+
+  // 最近7天
+  const hist = document.getElementById('historyList');
+  hist.innerHTML = '';
+  const keys = Object.keys(state.days).sort().reverse().slice(0, 7);
+  if (keys.length === 0) {
+    hist.innerHTML = '<div class="empty">暂无记录</div>';
+  } else {
+    keys.forEach(k => {
+      const d = state.days[k];
+      const sp = d.spends.reduce((s, x) => s + Number(x.amount), 0);
+      const div = document.createElement('div');
+      div.className = 'hist-item';
+      div.innerHTML = `<span>${k}</span><span>${formatMoney(sp)} ${d.ended ? '(已结)' : ''}</span>`;
+      hist.appendChild(div);
+    });
+  }
+}
+
+function openSettings() {
+  document.getElementById('inputSalary').value = state.salary || '';
+  document.getElementById('inputFixed').value = state.fixed || 0;
+  document.getElementById('inputDays').value = state.daysInMonth;
+  document.getElementById('inputSettleRatio').value = state.settleRatio || 0.6;
+  document.getElementById('inputIncomeSavings').value = state.incomeSavingsRatio || 0.6;
+  document.getElementById('inputIncomeFun').value = state.incomeFunRatio || 0.2;
+  const lines = (state.fixedItems || []).map(i => i.name + ' ' + i.amount).join('\n');
+  document.getElementById('inputFixedItems').value = lines;
+  document.getElementById('settingsModal').classList.add('show');
+}
+function closeSettings() { document.getElementById('settingsModal').classList.remove('show'); }
+
+function saveSettings() {
+  const salary = Number(document.getElementById('inputSalary').value) || 0;
+  const text = document.getElementById('inputFixedItems').value.trim();
+  const items = [];
+  let totalFixed = 0;
+  if (text) {
+    text.split('\n').forEach(line => {
+      const parts = line.trim().split(/\s+/);
+      if (parts.length >= 2) {
+        const amount = Number(parts[parts.length - 1]);
+        const name = parts.slice(0, -1).join(' ');
+        if (name && amount > 0) {
+          items.push({ name, amount });
+          totalFixed += amount;
+        }
+      }
+    });
+  }
+  const days = state.daysInMonth || 30;
+  const settleRatio = Math.min(1, Math.max(0, Number(document.getElementById('inputSettleRatio').value) || 0.6));
+  const incomeSavings = Math.min(1, Math.max(0, Number(document.getElementById('inputIncomeSavings').value) || 0.6));
+  const incomeFun = Math.min(1, Math.max(0, Number(document.getElementById('inputIncomeFun').value) || 0.2));
+
+  state.salary = salary;
+  state.fixed = totalFixed;
+  state.fixedItems = items;
+  state.dailyBudget = Math.max(0, (salary - totalFixed) / days);
+  state.settleRatio = settleRatio;
+  state.incomeSavingsRatio = incomeSavings;
+  state.incomeFunRatio = incomeFun;
+  save();
+  closeSettings();
+  render();
+  alert('已保存！固定支出合计 ' + formatMoney(totalFixed) + '，基础每日额度 ' + formatMoney(state.dailyBudget));
+}
+
+function openSpend() {
+  document.getElementById('spendAmount').value = '';
+  document.getElementById('spendNote').value = '';
+  document.getElementById('spendModal').classList.add('show');
+}
+function closeSpend() { document.getElementById('spendModal').classList.remove('show'); }
+
+function addSpend() {
+  const amount = Number(document.getElementById('spendAmount').value);
+  if (!amount || amount <= 0) return alert('请输入有效金额');
+  const note = document.getElementById('spendNote').value.trim();
+  const today = getToday();
+  const now = new Date();
+  const time = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+  today.spends.push({ amount, note, time });
+  save();
+  closeSpend();
+  render();
+}
+
+function endDay() {
+  const today = getToday();
+  if (today.ended) { alert('今天已经结算过了'); return; }
+  const spent = today.spends.reduce((s, x) => s + Number(x.amount), 0);
+  const remaining = getEffectiveDaily() - spent;
+  if (remaining <= 0) {
+    today.ended = true;
+    state.todaySettled = { savings: 0, fun: 0 };
+    save();
+    render();
+    alert('今天已经花超了，没有剩余可分配');
+    return;
+  }
+  const ratio = state.settleRatio || 0.6;
+  const toSavings = remaining * ratio;
+  const toFun = remaining * (1 - ratio);
+  state.savings += toSavings;
+  state.fun += toFun;
+  state.todaySettled = { savings: toSavings, fun: toFun };
+  state.monthSettled.savings = (state.monthSettled.savings || 0) + toSavings;
+  state.monthSettled.fun = (state.monthSettled.fun || 0) + toFun;
+  today.ended = true;
+  today.settled = { savings: toSavings, fun: toFun };
+  save();
+  render();
+  alert(`今天剩余 ${formatMoney(remaining)}\n${Math.round(ratio*100)}%（${formatMoney(toSavings)}）已存入强制储蓄\n${Math.round((1-ratio)*100)}%（${formatMoney(toFun)}）已加入想买的东西`);
+}
+
+function openRegisterWant() {
+  document.getElementById('wantName').value = '';
+  document.getElementById('wantPrice').value = '';
+  document.getElementById('wantNote').value = '';
+  document.getElementById('registerWantModal').classList.add('show');
+}
+function closeRegisterWant() { document.getElementById('registerWantModal').classList.remove('show'); }
+
+function registerWant() {
+  const name = document.getElementById('wantName').value.trim();
+  const price = Number(document.getElementById('wantPrice').value);
+  const tag = document.getElementById('wantTag').value;
+  const note = document.getElementById('wantNote').value.trim();
+  if (!name || !price || price <= 0) return alert('请填写名称和有效价格');
+  if (price > state.fun) return alert('价格不能超过当前「想买的东西」余额');
+  const id = Date.now().toString();
+  state.pendingWants.push({
+    id, name, price, tag, note,
+    registeredAt: new Date().toISOString()
+  });
+  save();
+  closeRegisterWant();
+  render();
+  alert('已登记，冷却3天后可购买');
+}
+
+function cancelWant(id) {
+  if (!confirm('确定取消这个登记吗？')) return;
+  state.pendingWants = state.pendingWants.filter(w => w.id !== id);
+  save();
+  render();
+}
+
+function buyWant(id) {
+  const w = state.pendingWants.find(x => x.id === id);
+  if (!w) return;
+  if (daysSince(w.registeredAt) < 3) return alert('还在冷却期');
+  if (w.price > state.fun) return alert('余额不足');
+  if (!confirm(`确认购买「${w.name}」花费 ${formatMoney(w.price)}？`)) return;
+  state.fun -= w.price;
+  const today = getToday();
+  const now = new Date();
+  const time = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+  today.spends.push({ amount: w.price, note: '【想买】' + w.name, time, isFun: true });
+  state.pendingWants = state.pendingWants.filter(x => x.id !== id);
+  save();
+  render();
+  alert('购买成功');
+}
+
+function openIncome() {
+  document.getElementById('incomeAmount').value = '';
+  document.getElementById('incomeNote').value = '';
+  document.getElementById('incomeModal').classList.add('show');
+}
+function closeIncome() { document.getElementById('incomeModal').classList.remove('show'); }
+
+function addIncome() {
+  const amount = Number(document.getElementById('incomeAmount').value);
+  if (!amount || amount <= 0) return alert('请输入有效金额');
+  const sRatio = state.incomeSavingsRatio || 0.6;
+  const fRatio = state.incomeFunRatio || 0.2;
+  const toSavings = amount * sRatio;
+  const toFun = amount * fRatio;
+  const toExtra = amount * (1 - sRatio - fRatio);
+  state.savings += toSavings;
+  state.fun += toFun;
+  const remDays = remainingDaysInMonth();
+  if (toExtra > 0) state.extraDaily = (state.extraDaily || 0) + (toExtra / remDays);
+  save();
+  closeIncome();
+  render();
+  alert(`意外收入 ${formatMoney(amount)} 已分配`);
+}
+
+function openBig() {
+  document.getElementById('bigAmount').value = '';
+  document.getElementById('bigNote').value = '';
+  document.getElementById('bigSpendModal').classList.add('show');
+}
+function closeBig() { document.getElementById('bigSpendModal').classList.remove('show'); }
+
+function addBigSpend() {
+  const amount = Number(document.getElementById('bigAmount').value);
+  if (!amount || amount <= 0) return alert('请输入有效金额');
+  const note = document.getElementById('bigNote').value.trim() || '大额支出';
+  const daily = getEffectiveDaily();
+  let fromDaily = 0, fromFun = 0, fromSavings = 0;
+  if (amount >= daily * 0.6) {
+    fromDaily = Math.min(amount / 3, daily * 0.5);
+    fromFun = Math.min(amount / 3, Math.min(state.fun * 0.5, 100));
+    fromSavings = amount - fromDaily - fromFun;
+  } else {
+    fromSavings = Math.min(amount, state.savings);
+    fromDaily = amount - fromSavings;
+  }
+  if (fromSavings > state.savings) return alert('储蓄余额不足');
+  state.savings -= fromSavings;
+  state.fun -= fromFun;
+  if (fromDaily > 0) {
+    const today = getToday();
+    const now = new Date();
+    const time = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+    today.spends.push({ amount: fromDaily, note: '【大额】' + note, time });
+  }
+  save();
+  closeBig();
+  render();
+  alert('大额支出已处理');
+}
+
+function openRefund() {
+  document.getElementById('refundAmount').value = '';
+  document.getElementById('refundNote').value = '';
+  document.getElementById('refundModal').classList.add('show');
+}
+function closeRefund() { document.getElementById('refundModal').classList.remove('show'); }
+
+function addRefund() {
+  const amount = Number(document.getElementById('refundAmount').value);
+  if (!amount || amount <= 0) return alert('请输入有效退款金额');
+  const note = document.getElementById('refundNote').value.trim() || '退款';
+  const today = getToday();
+  const now = new Date();
+  const time = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+  today.spends.push({ amount: -amount, note: '【退款】' + note, time });
+  save();
+  closeRefund();
+  render();
+  alert('已登记退款，今日实际花费已校正');
+}
+
+// 导出 / 导入
+function exportData() {
+  const data = JSON.stringify(state, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '花钱规划备份_' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  alert('备份文件已下载');
+}
+
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (confirm('确定用此备份覆盖当前所有数据吗？')) {
+        state = data;
+        save();
+        render();
+        alert('恢复成功');
+        closeSettings();
+      }
+    } catch (err) {
+      alert('文件格式错误');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+// 月度回顾
+function openReview() {
+  let totalSpent = 0;
+  let daysEnded = 0;
+  Object.values(state.days).forEach(d => {
+    totalSpent += d.spends.reduce((s, x) => s + Number(x.amount), 0);
+    if (d.ended) daysEnded++;
+  });
+  const content = document.getElementById('reviewContent');
+  content.innerHTML = `
+    <div class="row"><span>本月已结算天数</span><span>${daysEnded}</span></div>
+    <div class="row"><span>本月累计花费</span><span>${formatMoney(totalSpent)}</span></div>
+    <div class="row"><span>月结强制储蓄</span><span>${formatMoney(state.monthSettled?.savings || 0)}</span></div>
+    <div class="row"><span>月结购物资金</span><span>${formatMoney(state.monthSettled?.fun || 0)}</span></div>
+    <div class="row"><span>当前总储蓄</span><span>${formatMoney(state.savings)}</span></div>
+    <div class="row"><span>当前想买池子</span><span>${formatMoney(state.fun)}</span></div>
+    <p style="color:var(--sub); margin-top:12px; font-size:14px;">建议月底再看一次，方便调整下月节奏。</p>
+  `;
+  document.getElementById('reviewModal').classList.add('show');
+}
+function closeReview() { document.getElementById('reviewModal').classList.remove('show'); }
+
+// 撤销今日结算
+function undoEndDay() {
+  const today = getToday();
+  if (!today.ended) { alert('今天还没结算'); return; }
+  if (!confirm('确定撤销今天的结算吗？分配的金额会退回')) return;
+  const settled = state.todaySettled || { savings: 0, fun: 0 };
+  state.savings -= settled.savings;
+  state.fun -= settled.fun;
+  state.monthSettled.savings = (state.monthSettled.savings || 0) - settled.savings;
+  state.monthSettled.fun = (state.monthSettled.fun || 0) - settled.fun;
+  today.ended = false;
+  state.todaySettled = { savings: 0, fun: 0 };
+  save();
+  render();
+  alert('已撤销今日结算');
+}
+
+// 补记历史
+function openBackfill() {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  document.getElementById('backfillDate').value = d.toISOString().slice(0, 10);
+  document.getElementById('backfillAmount').value = '';
+  document.getElementById('backfillNote').value = '';
+  document.getElementById('backfillModal').classList.add('show');
+}
+function closeBackfill() { document.getElementById('backfillModal').classList.remove('show'); }
+
+function addBackfill() {
+  const date = document.getElementById('backfillDate').value;
+  const amount = Number(document.getElementById('backfillAmount').value);
+  if (!date || !amount || amount <= 0) return alert('请选择日期并输入有效金额');
+  if (!state.days[date]) state.days[date] = { spends: [], ended: false };
+  const time = '补记';
+  state.days[date].spends.push({ amount, note: document.getElementById('backfillNote').value.trim() || '补记', time });
+  save();
+  render();
+  alert('已补记到 ' + date);
+}
+
+function resettleBackfill() {
+  const date = document.getElementById('backfillDate').value;
+  if (!date || !state.days[date]) return alert('请先选择有记录的日期');
+  const day = state.days[date];
+  if (day.ended) {
+    // 先撤销
+    const settled = day.settled || { savings: 0, fun: 0 };
+    state.savings -= settled.savings || 0;
+    state.fun -= settled.fun || 0;
+    state.monthSettled.savings = (state.monthSettled.savings || 0) - (settled.savings || 0);
+    state.monthSettled.fun = (state.monthSettled.fun || 0) - (settled.fun || 0);
+  }
+  const spent = day.spends.reduce((s, x) => s + Number(x.amount), 0);
+  const remaining = getEffectiveDaily() - spent;
+  if (remaining <= 0) {
+    day.ended = true;
+    day.settled = { savings: 0, fun: 0 };
+    save();
+    render();
+    alert(date + ' 已重新结算（无剩余）');
+    return;
+  }
+  const ratio = state.settleRatio || 0.6;
+  const toSavings = remaining * ratio;
+  const toFun = remaining * (1 - ratio);
+  state.savings += toSavings;
+  state.fun += toFun;
+  state.monthSettled.savings = (state.monthSettled.savings || 0) + toSavings;
+  state.monthSettled.fun = (state.monthSettled.fun || 0) + toFun;
+  day.ended = true;
+  day.settled = { savings: toSavings, fun: toFun };
+  save();
+  render();
+  alert(date + ' 已重新结算');
+}
+
+// 提醒改为22点
+function checkReminder() {
+  const now = new Date();
+  if (now.getHours() >= 22) {
+    const today = getToday();
+    if (!today.ended && today.spends.length > 0) {
+      setTimeout(() => alert('今天还没结束结算哦，记得点「结束今天」分配结余'), 800);
+    }
+  }
+}
+
+load();
+render();
+
+document.querySelectorAll('.modal').forEach(m => {
+  m.addEventListener('click', e => {
+    if (e.target === m) m.classList.remove('show');
+  });
+});
+</script>
 </body>
 </html>
